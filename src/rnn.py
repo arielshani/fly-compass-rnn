@@ -170,12 +170,46 @@ def heading_plot(result):
     axes[-1].set_xlabel("time")
     fig.suptitle("RNN heading prediction on a new trial")
     fig.tight_layout()
-    plt.show()
+
+    fig.savefig('figures/rnn_fly.png')
 
 def compass_plot(model):
-    weights = model.recurrent.weight.detach().cpu().numpy()
-    plt.imshow(weights)
-    plt.show()
+    fig, axes = plt.subplots(1, 2, figsize=(9, 6), sharex=True)
+
+    weights = model.recurrent.weight.detach().cpu().numpy() # connection from neuron j to neuron i
+    W_plot = axes[0].imshow(weights, cmap='RdYlBu')
+    rng = np.random.default_rng()
+    random_noise = rng.uniform(-1, 1, (64, 64))
+    random_graph = -np.sort(-np.abs(random_noise), axis=0)
+    random_graph = (random_graph - np.min(random_graph, axis=0)) / np.ptp(random_graph, axis=0)
+    connectivities = -np.sort(-np.abs(weights), axis=0) 
+    connectivities = (connectivities - np.min(connectivities, axis=0)) / np.ptp(connectivities, axis=0)
+    axes[1].plot(connectivities, 'k-', alpha=0.1, label='rnn weights')
+    axes[1].plot(np.mean(connectivities, axis=1), 'k--', linewidth=3)
+    axes[1].plot(random_graph, 'r-', alpha=0.1, label='random graph')
+    axes[1].plot(np.mean(random_graph, axis=1), 'r--', linewidth=3)
+
+    #_, S, _ = np.linalg.svd(weights)
+    #_, S2, _ = np.linalg.svd(random_graph)
+    #axes[2].plot(S / max(S), 'k.')
+    #axes[2].plot(S2 / max(S2), 'r.')
+
+    axes[1].set_box_aspect(1)
+    handles, labels = plt.gca().get_legend_handles_labels()
+    by_label = dict(zip(labels, handles))
+    axes[1].legend(by_label.values(), by_label.keys())
+    #axes[1].legend()
+    #axes[2].set_box_aspect(1)
+
+    axes[0].set_xlabel('node\n(arbitrary order)')
+    #axes[0].set_xticks([])
+    axes[1].set_xlabel('node\n(sorted by activation strength)')
+    axes[1].set_ylabel('connectivity (normalized)')
+
+    fig.colorbar(W_plot, location='left', fraction=0.1)
+    
+    fig.savefig('figures/weights.png')
+    
 
 def main():
     model_path = f'{MODELS}/{NAME}'
