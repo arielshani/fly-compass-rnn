@@ -171,7 +171,9 @@ def heading_plot(result):
     fig.suptitle("RNN heading prediction on a new trial")
     fig.tight_layout()
 
-    fig.savefig('figures/rnn_fly.png')
+    try:
+        fig.savefig('figures/rnn_fly.png')
+    except: pass
 
 def compass_plot(model):
     fig, axes = plt.subplots(1, 2, figsize=(9, 6), sharex=True)
@@ -189,10 +191,6 @@ def compass_plot(model):
     axes[1].plot(random_graph, 'r-', alpha=0.1, label='random graph')
     axes[1].plot(np.mean(random_graph, axis=1), 'r--', linewidth=3)
 
-    #_, S, _ = np.linalg.svd(weights)
-    #_, S2, _ = np.linalg.svd(random_graph)
-    #axes[2].plot(S / max(S), 'k.')
-    #axes[2].plot(S2 / max(S2), 'r.')
 
     axes[1].set_box_aspect(1)
     handles, labels = plt.gca().get_legend_handles_labels()
@@ -206,13 +204,36 @@ def compass_plot(model):
     axes[1].set_xlabel('node\n(sorted by activation strength)')
     axes[1].set_ylabel('connectivity (normalized)')
 
-    fig.colorbar(W_plot, location='left', fraction=0.1)
-    
-    fig.savefig('figures/weights.png')
-    
+    fig.colorbar(W_plot, location='left', fraction=0.05)
+    fig.suptitle('RNN Connectivity')
+    fig.tight_layout()
 
-def main():
-    model_path = f'{MODELS}/{NAME}'
+    try:
+        fig.savefig('figures/rnn_weights.png')
+    except: pass
+
+def pca_plot(model):
+    fig, axes = plt.subplots(1, 2, figsize=(9, 6), sharex=True)
+    
+    weights = model.recurrent.weight.detach().cpu().numpy() # connection from neuron j to neuron i
+
+    U, S, Vh = np.linalg.svd(weights, full_matrices=True)
+    U2, S2, V2 = np.linalg.svd(weights.T, full_matrices=True)
+    axes[0].plot((weights @ Vh.T.conj())[:, :2], 'k.')
+    axes[1].plot(U2 @ np.diag(S2)[:, :2], 'k.')
+
+    try:
+        fig.savefig('figures/rnn_neuron_pca.png')
+    except: pass
+
+
+def plot_all(result, model):
+    heading_plot(result)
+    compass_plot(model)
+    pca_plot(model)
+
+def main(model_path=None):
+    model_path = f'{MODELS}/{NAME}' if not model_path else model_path
     model = CompassRNN().to(DEVICE)
     try:
         model.load_state_dict(torch.load(model_path, weights_only=True))
@@ -227,8 +248,7 @@ def main():
     print(f"Held-out MSE: {result['mse']:.5f}")
     print(f"Held-out mean absolute angular error: {result['mae_deg']:.2f} degrees")
 
-    heading_plot(result)
-    compass_plot(model)
+    plot_all(result, model)
 
 if __name__ == "__main__":
     main()
